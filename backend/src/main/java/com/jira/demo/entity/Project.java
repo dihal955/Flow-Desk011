@@ -19,5 +19,8 @@ public class Project {
     private String name;
     @Column(name = "project_key", nullable = false, unique = true, length = 10)
     private String projectKey;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_id")
+    private User createdBy;
 
 }

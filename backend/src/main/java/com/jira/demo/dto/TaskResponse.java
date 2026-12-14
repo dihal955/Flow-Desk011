@@ -10,7 +10,10 @@ public record TaskResponse(
         String description,
         TaskStatus status,
         TaskPriority priority,
-        Long projectId
+        Long projectId,
+        Long createdById,
+        String createdByName,
+        int position
 ) {
     public static TaskResponse from(Task task) {
         return new TaskResponse(
@@ -19,7 +22,10 @@ public record TaskResponse(
                 task.getDescription(),
                 task.getStatus(),
                 task.getPriority(),
-                task.getProject().getId()
+                task.getProject().getId(),
+                task.getCreatedBy().getId(),
+                task.getCreatedBy().getName(),
+                task.getPosition()
         );
     }
 }
