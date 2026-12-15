@@ -1,34 +1,78 @@
 import { useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  DndContext,
+  type DragEndEvent,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  useDroppable,
+  closestCorners,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { Plus, ArrowLeft, Users } from "lucide-react";
+import toast from "react-hot-toast";
 import { getProject } from "../api/projects";
-import { getBoard } from "../api/tasks";
+import { getBoard, updateTaskPosition } from "../api/tasks";
 import TaskModal from "../components/TaskModal";
 import MembersModal from "../components/MembersModal";
-import type { TaskResponse, TaskStatus } from "../types/api";
+import TaskCard from "../components/TaskCard";
+import { useAuth } from "../auth/AuthContext";
+import type { BoardResponse, TaskResponse, TaskStatus } from "../types/api";
 
-const PRIORITY_STYLES: Record<string, { dot: string; label: string }> = {
-  HIGH: { dot: "bg-red-500", label: "High" },
-  MEDIUM: { dot: "bg-amber-500", label: "Medium" },
-  LOW: { dot: "bg-zinc-400", label: "Low" },
-};
-
-const COLUMNS: { status: TaskStatus; label: string }[] = [
-  { status: "TODO", label: "To do" },
-  { status: "IN_PROGRESS", label: "In progress" },
-  { status: "COMPLETED", label: "Completed" },
+const COLUMNS: {
+  status: TaskStatus;
+  label: string;
+  bg: string;
+  dot: string;
+  text: string;
+}[] = [
+  { status: "TODO", label: "To do", bg: "bg-zinc-100", dot: "bg-zinc-400", text: "text-zinc-700" },
+  { status: "IN_PROGRESS", label: "In progress", bg: "bg-blue-50", dot: "bg-blue-500", text: "text-blue-700" },
+  { status: "COMPLETED", label: "Completed", bg: "bg-emerald-50", dot: "bg-emerald-500", text: "text-emerald-700" },
 ];
+
+function ColumnDropzone({
+  status,
+  bg,
+  children,
+}: {
+  status: TaskStatus;
+  bg: string;
+  children: React.ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: status });
+  return (
+    <div
+      ref={setNodeRef}
+      className={`${bg} rounded-lg p-3 min-h-[500px] flex flex-col transition-all ${
+        isOver ? "ring-2 ring-blue-400 ring-inset" : ""
+      }`}
+    >
+      {children}
+    </div>
+  );
+}
 
 export default function BoardPage() {
   const { id } = useParams();
   const projectId = Number(id);
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [modalStatus, setModalStatus] = useState<TaskStatus>("TODO");
   const [editingTask, setEditingTask] = useState<TaskResponse | undefined>();
   const [membersOpen, setMembersOpen] = useState(false);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
+  );
 
   const {
     data: project,
@@ -59,10 +103,7 @@ export default function BoardPage() {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {[0, 1, 2].map((i) => (
-            <div
-              key={i}
-              className="animate-pulse bg-zinc-100 rounded-lg h-[500px]"
-            />
+            <div key={i} className="animate-pulse bg-zinc-100 rounded-lg h-[500px]" />
           ))}
         </div>
       </div>
@@ -86,6 +127,81 @@ export default function BoardPage() {
     IN_PROGRESS: board.inProgress,
     COMPLETED: board.completed,
   };
+
+  function findTaskStatus(taskId: number): TaskStatus | null {
+    for (const s of ["TODO", "IN_PROGRESS", "COMPLETED"] as TaskStatus[]) {
+      if (tasksByStatus[s].some((t) => t.id === taskId)) return s;
+    }
+    return null;
+  }
+
+  function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const activeId = Number(active.id);
+    const fromStatus = findTaskStatus(activeId);
+    if (!fromStatus) return;
+    const activeTask = tasksByStatus[fromStatus].find((t) => t.id === activeId);
+    if (!activeTask) return;
+
+    let toStatus: TaskStatus;
+    let toPosition: number;
+
+    const overStr = String(over.id);
+    if (["TODO", "IN_PROGRESS", "COMPLETED"].includes(overStr)) {
+      toStatus = overStr as TaskStatus;
+      toPosition = tasksByStatus[toStatus].filter((t) => t.id !== activeId).length;
+    } else {
+      const overTaskId = Number(over.id);
+      const overStatus = findTaskStatus(overTaskId);
+      if (!overStatus) return;
+      toStatus = overStatus;
+      const column = tasksByStatus[toStatus].filter((t) => t.id !== activeId);
+      const idx = column.findIndex((t) => t.id === overTaskId);
+      toPosition = idx >= 0 ? idx : column.length;
+    }
+
+    const queryKey = ["board", projectId];
+    const previous = queryClient.getQueryData<BoardResponse>(queryKey);
+
+    if (previous) {
+      const removeFrom = (list: TaskResponse[]) =>
+        list.filter((t) => t.id !== activeId);
+      const newBoard: BoardResponse = {
+        todo: fromStatus === "TODO" ? removeFrom(previous.todo) : [...previous.todo],
+        inProgress:
+          fromStatus === "IN_PROGRESS"
+            ? removeFrom(previous.inProgress)
+            : [...previous.inProgress],
+        completed:
+          fromStatus === "COMPLETED"
+            ? removeFrom(previous.completed)
+            : [...previous.completed],
+      };
+      const moved = { ...activeTask, status: toStatus, position: toPosition };
+      const insert = (list: TaskResponse[]) => {
+        const arr = [...list];
+        arr.splice(toPosition, 0, moved);
+        return arr;
+      };
+      if (toStatus === "TODO") newBoard.todo = insert(newBoard.todo);
+      else if (toStatus === "IN_PROGRESS") newBoard.inProgress = insert(newBoard.inProgress);
+      else newBoard.completed = insert(newBoard.completed);
+
+      queryClient.setQueryData(queryKey, newBoard);
+    }
+
+    updateTaskPosition(activeId, { status: toStatus, position: toPosition })
+      .then(() => {
+        queryClient.invalidateQueries({ queryKey });
+      })
+      .catch(() => {
+        if (previous) queryClient.setQueryData(queryKey, previous);
+        toast.error("Failed to move task");
+        queryClient.invalidateQueries({ queryKey });
+      });
+  }
 
   function openCreate(status: TaskStatus) {
     setEditingTask(undefined);
@@ -135,71 +251,60 @@ export default function BoardPage() {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {COLUMNS.map(({ status, label }) => {
-          const tasks = tasksByStatus[status];
-          return (
-            <div
-              key={status}
-              className="bg-zinc-100 rounded-lg p-3 min-h-[500px] flex flex-col"
-            >
-              <div className="flex items-center justify-between mb-3 px-1">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-medium text-zinc-700">{label}</h3>
-                  <span className="text-xs text-zinc-500 bg-white border border-zinc-200 rounded px-1.5 py-0.5">
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCorners}
+        onDragEnd={handleDragEnd}
+      >
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {COLUMNS.map(({ status, label, bg, dot, text }) => {
+            const tasks = tasksByStatus[status];
+            return (
+              <ColumnDropzone key={status} status={status} bg={bg}>
+                <div className="flex items-center gap-2 mb-3 px-1">
+                  <span className={`w-2 h-2 rounded-full ${dot}`} />
+                  <h3 className={`text-sm font-medium ${text}`}>{label}</h3>
+                  <span className="text-xs text-zinc-600 bg-white border border-zinc-200 rounded px-1.5 py-0.5">
                     {tasks.length}
                   </span>
                 </div>
+
+                <SortableContext
+                  items={tasks.map((t) => t.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <div className="space-y-2 flex-1">
+                    {tasks.length === 0 && (
+                      <div className="text-xs text-zinc-400 text-center py-10 border border-dashed border-zinc-300 rounded-md">
+                        No tasks in this column
+                      </div>
+                    )}
+                    {tasks.map((task) => (
+                      <TaskCard
+                        key={task.id}
+                        task={task}
+                        isMine={user?.userId === task.createdById}
+                        canEdit={canEdit}
+                        onClick={() => openEdit(task)}
+                      />
+                    ))}
+                  </div>
+                </SortableContext>
+
                 {canEdit && (
                   <button
                     onClick={() => openCreate(status)}
-                    className="inline-flex items-center gap-1 text-xs text-zinc-600 hover:text-zinc-900 px-2 py-1 rounded hover:bg-white transition-colors"
+                    className="mt-2 w-full text-left inline-flex items-center gap-1.5 text-xs text-zinc-600 hover:text-zinc-900 px-2 py-2 rounded-md hover:bg-white/70 transition-colors"
                   >
                     <Plus size={12} />
-                    Add
+                    Add a card
                   </button>
                 )}
-              </div>
-
-              <div className="space-y-2 flex-1">
-                {tasks.length === 0 && (
-                  <div className="text-xs text-zinc-400 text-center py-10 border border-dashed border-zinc-300 rounded-md">
-                    No tasks in this column
-                  </div>
-                )}
-                {tasks.map((task) => {
-                  const p = PRIORITY_STYLES[task.priority] ?? PRIORITY_STYLES.LOW;
-                  return (
-                    <button
-                      key={task.id}
-                      onClick={() => openEdit(task)}
-                      className="w-full text-left bg-white border border-zinc-200 rounded-md p-3 hover:border-zinc-300 hover:shadow-sm active:scale-[0.99] transition-all"
-                    >
-                      <h4 className="text-sm font-medium text-zinc-900 mb-1.5 line-clamp-2">
-                        {task.title}
-                      </h4>
-                      {task.description && (
-                        <p className="text-xs text-zinc-500 line-clamp-2 mb-2">
-                          {task.description}
-                        </p>
-                      )}
-                      <div className="flex items-center justify-between">
-                        <span className="inline-flex items-center gap-1.5 text-xs text-zinc-600">
-                          <span className={`w-1.5 h-1.5 rounded-full ${p.dot}`} />
-                          {p.label}
-                        </span>
-                        <span className="text-xs text-zinc-400 truncate ml-2">
-                          {task.createdByName}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+              </ColumnDropzone>
+            );
+          })}
+        </div>
+      </DndContext>
 
       {modalOpen && (
         <TaskModal

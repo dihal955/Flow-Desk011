@@ -4,6 +4,7 @@ import type {
   TaskRequest,
   TaskResponse,
   TaskStatusUpdateRequest,
+  TaskPositionRequest,
 } from "../types/api";
 
 export async function getBoard(projectId: number): Promise<BoardResponse> {
@@ -45,4 +46,14 @@ export async function updateTaskStatus(
 
 export async function deleteTask(id: number): Promise<void> {
   await api.delete(`/api/tasks/${id}`);
+}
+export async function updateTaskPosition(
+  id: number,
+  req: TaskPositionRequest
+): Promise<TaskResponse> {
+  const { data } = await api.patch<TaskResponse>(
+    `/api/tasks/${id}/position`,
+    req
+  );
+  return data;
 }

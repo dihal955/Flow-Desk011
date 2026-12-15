@@ -40,17 +40,17 @@ export default function RegisterPage() {
       <div className="absolute inset-0 bg-gradient-to-br from-blue-50/60 via-transparent to-blue-100/40 pointer-events-none" />
 
       <div className="relative w-full max-w-sm">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-11 h-11 bg-blue-600 rounded-lg mb-3 shadow-sm">
-            <span className="text-white font-bold text-lg">F</span>
-          </div>
-          <h1 className="text-xl font-semibold text-zinc-900 tracking-tight">
-            Flowdesk
-          </h1>
-          <p className="text-sm text-zinc-500 mt-1">
-            Kanban boards that flow with your team
-          </p>
-        </div>
+     <Link to="/" className="text-center mb-8 block hover:opacity-80 transition-opacity">
+  <div className="inline-flex items-center justify-center w-11 h-11 bg-blue-600 rounded-lg mb-3 shadow-sm">
+    <span className="text-white font-bold text-lg">F</span>
+  </div>
+  <h1 className="text-xl font-semibold text-zinc-900 tracking-tight">
+    Flowdesk
+  </h1>
+  <p className="text-sm text-zinc-500 mt-1">
+    Kanban boards that flow with your team
+  </p>
+</Link>
 
         <div className="bg-white border border-zinc-200 rounded-lg p-8 shadow-sm">
           <div className="mb-6">
