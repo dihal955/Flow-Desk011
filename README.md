@@ -7,7 +7,6 @@ A full-stack Kanban project management tool — Spring Boot 4 + React 19 + Postg
 ![Flowdesk Kanban board](docs/screenshot-board.png)
 
 ## About
-
 Flowdesk is a Jira-style project management tool built as a portfolio project. It has full JWT authentication, two-tier role management (global + per-project), a Kanban board, and a one-click demo login so recruiters can explore the app without creating an account.
 
 ## Features
@@ -54,18 +53,30 @@ Flowdesk is a Jira-style project management tool built as a portfolio project. I
 | Docker | Vercel |
 
 ## Architecture
-┌─────────────────┐ ┌──────────────────────────┐ ┌──────────────┐
-│ React + Vite │ │ Spring Boot 4 │ │ PostgreSQL │
-│ (Vercel) │◄──────►│ (Render, Docker) │◄──────►│ (Render) │
-│ │ JWT │ │ JPA │ │
-│ TanStack Query │ HTTPS │ • JwtAuthFilter │ │ Flyway V1-5 │
-│ React Router │ │ • @PreAuthorize guards │ │ │
-└─────────────────┘ │ • ProjectSecurity │ └──────────────┘
-│ • DemoAuthService │
-│ • DemoCleanupScheduler │
-└──────────────────────────┘
 
-text
+```mermaid
+flowchart LR
+    subgraph FE["Frontend — Vercel"]
+        React["React 19 + Vite"]
+        Query["TanStack Query"]
+        Router["React Router 7"]
+    end
+
+    subgraph BE["Backend — Spring Boot 4 (Render / Docker)"]
+        Filter["JwtAuthFilter"]
+        Security["ProjectSecurity<br/>@PreAuthorize"]
+        Services["Services<br/>last-admin guard<br/>demo isolation"]
+    end
+
+    subgraph DB["PostgreSQL 18 — Render"]
+        Flyway["Flyway V1–V5"]
+    end
+
+    FE -- "HTTPS · JWT Bearer" --> Filter
+    Filter --> Security
+    Security --> Services
+    Services -- "JPA / Hibernate" --> DB
+```
 
 **Request lifecycle:**
 1. `JwtAuthFilter` reads the `Authorization: Bearer <token>` header and validates the JWT
@@ -106,48 +117,61 @@ cd frontend
 npm install
 npm run dev
 # → http://localhost:5173
-Optional: super admin seeding
+```
+
+### Optional: super admin seeding
+
 Set these env vars before starting the backend to seed a super-admin account:
 
-bash
+```bash
 SUPER_ADMIN_EMAIL=admin@example.com
 SUPER_ADMIN_PASSWORD=your-strong-password
-Without them, you can still register a USER account or use the demo login.
+```
 
-Demo login
-Click "Try the live demo" on the login page. This:
+Without them, you can still register a `USER` account or use the demo login.
 
-Creates a fresh ephemeral SUPER_ADMIN user (is_demo = true)
+## Demo login
 
-Seeds a sample project with 3 tasks
+Click **"Try the live demo"** on the login page. This:
 
-Returns a JWT with a 2-hour TTL
+1. Creates a fresh ephemeral `SUPER_ADMIN` user (`is_demo = true`)
+2. Seeds a sample project with 3 tasks
+3. Returns a JWT with a 2-hour TTL
 
-Each click creates a separate demo account — two recruiters don't see each other's data. Demo accounts are purged 2 hours after creation by DemoCleanupScheduler.
+Each click creates a **separate** demo account — two recruiters don't see each other's data. Demo accounts are purged 2 hours after creation by `DemoCleanupScheduler`.
 
-Deployment
-Component	Platform	URL
-Backend	Render (Docker)	https://flowdesk-backend-06rf.onrender.com
-PostgreSQL	Render	internal (managed)
-Frontend	Vercel	https://flow-desk011.vercel.app
-Note: The Render backend runs on the free tier, which sleeps after 15 minutes of inactivity. The first request after idle may take 30–60 seconds to wake the container.
+## Deployment
 
-Environment variables
-Backend (Render):
+| Component | Platform | URL |
+|---|---|---|
+| Backend | Render (Docker) | `https://flowdesk-backend-06rf.onrender.com` |
+| PostgreSQL | Render | internal (managed) |
+| Frontend | Vercel | `https://flow-desk011.vercel.app` |
 
-Variable	Purpose
-SPRING_DATASOURCE_URL	PostgreSQL JDBC URL
-SPRING_DATASOURCE_USERNAME	DB user
-SPRING_DATASOURCE_PASSWORD	DB password
-JWT_SECRET	64+ char HMAC secret for signing tokens
-SUPER_ADMIN_EMAIL	Email for the seeded super admin
-SUPER_ADMIN_PASSWORD	Password for the seeded super admin
-Frontend (Vercel):
+**Note:** The Render backend runs on the free tier, which sleeps after 15 minutes of inactivity. The **first request after idle may take 30–60 seconds** to wake the container.
 
-Variable	Value
-VITE_API_URL	https://flowdesk-backend-06rf.onrender.com
-Project structure
-text
+## Environment variables
+
+**Backend (Render):**
+
+| Variable | Purpose |
+|---|---|
+| `SPRING_DATASOURCE_URL` | PostgreSQL JDBC URL |
+| `SPRING_DATASOURCE_USERNAME` | DB user |
+| `SPRING_DATASOURCE_PASSWORD` | DB password |
+| `JWT_SECRET` | 64+ char HMAC secret for signing tokens |
+| `SUPER_ADMIN_EMAIL` | Email for the seeded super admin |
+| `SUPER_ADMIN_PASSWORD` | Password for the seeded super admin |
+
+**Frontend (Vercel):**
+
+| Variable | Value |
+|---|---|
+| `VITE_API_URL` | `https://flowdesk-backend-06rf.onrender.com` |
+
+## Project structure
+
+```text
 flowdesk/
 ├── backend/
 │   ├── src/main/java/com/jira/demo/
@@ -159,7 +183,7 @@ flowdesk/
 │   │   ├── repository/    # Spring Data interfaces
 │   │   ├── security/      # JwtService, JwtAuthFilter, ProjectSecurity, DemoAuthService
 │   │   └── Service/       # Business logic
-│   │   └── resources/db/migration/   # Flyway V1–V5
+│   ├── src/main/resources/db/migration/   # Flyway V1–V5
 │   └── Dockerfile
 ├── frontend/
 │   └── src/
@@ -169,72 +193,17 @@ flowdesk/
 │       ├── pages/         # LoginPage, RegisterPage, ProjectsPage, BoardPage
 │       └── types/         # TypeScript interfaces
 └── README.md
-What I'd add next
-Drag-and-drop task ordering (backend endpoint exists, frontend UI pending)
+```
 
-Comment section UI (backend API complete)
+## What I'd add next
 
-User management UI for super admins
+- Drag-and-drop task ordering (backend endpoint exists, frontend UI pending)
+- Comment section UI (backend API complete)
+- User management UI for super admins
+- Automated test suite (MockMvc + Playwright)
+- `docker compose up` for one-command local start
 
-Automated test suite (MockMvc + Playwright)
+## License
 
-docker compose up for one-command local start
-
-License
 MIT
 
-text
-
-**Ctrl + S** to save. (VS Code saves UTF-8 without BOM by default — no encoding issues.)
-
----
-
-## Step 6 — Verify the README renders correctly in VS Code
-
-With `README.md` still open in VS Code:
-
-1. Press `Ctrl + Shift + V` (Markdown preview) — or click the **magnifying glass with a page icon** in the top-right of the editor
-2. You should see the README **rendered** — headings, tables, code blocks, the image reference
-
-**In the preview:**
-- The image will show as broken (the screenshot is a real file but the preview doesn't always load it)
-- That's fine — it'll render properly on GitHub
-
-If the preview looks right (headings, tables, formatting) → the markdown is valid.
-
----
-
-## Step 7 — Commit and push to GitHub
-
-**Open the VS Code terminal** (`Ctrl + \``)
-
-Make sure you're in the repo root:
-
-```powershell
-cd C:\Users\dihal\jira-clone
-Run:
-
-powershell
-git status
-You should see:
-
-text
-Untracked files:
-    README.md
-    docs/
-Both should appear as untracked — that's expected. Now stage and commit:
-
-powershell
-git add README.md docs/
-git commit -m "docs: add README with live demo URL, screenshot, architecture"
-git push
-Expected output:
-
-text
-[main abc1234] docs: add README with live demo URL, screenshot, architecture
- 2 files changed, 200+ insertions(+)
- create mode 100644 README.md
- create mode 100644 docs/screenshot-board.png
-...
-To https://github.com/dihal955/Flow-Desk011.git
-   xxxxxxx..yyyyyyy  main -> main
