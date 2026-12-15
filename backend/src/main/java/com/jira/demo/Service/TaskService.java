@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -98,8 +99,38 @@ public class TaskService {
     @Transactional
     public TaskResponse moveTask(Long id, TaskPositionRequest request) {
         Task task = getOrThrow(id);
-        task.setStatus(request.status());
-        task.setPosition(request.position());
+        TaskStatus oldStatus = task.getStatus();
+        TaskStatus newStatus = request.status();
+        Long projectId = task.getProject().getId();
+        int targetPosition = request.position();
+
+        List<Task> targetTasks = new ArrayList<>(taskRepository
+                .findByProjectIdAndStatusOrderByPositionAscIdAsc(projectId, newStatus)
+                .stream()
+                .filter(t -> t.getId() != id)
+                .toList());
+
+        int insertAt = Math.min(targetPosition, targetTasks.size());
+        task.setStatus(newStatus);
+        targetTasks.add(insertAt, task);
+
+        for (int i = 0; i < targetTasks.size(); i++) {
+            targetTasks.get(i).setPosition(i);
+        }
+        taskRepository.saveAll(targetTasks);
+
+        if (oldStatus != newStatus) {
+            List<Task> oldTasks = taskRepository
+                    .findByProjectIdAndStatusOrderByPositionAscIdAsc(projectId, oldStatus)
+                    .stream()
+                    .filter(t -> t.getId() != id)
+                    .collect(java.util.stream.Collectors.toList());
+            for (int i = 0; i < oldTasks.size(); i++) {
+                oldTasks.get(i).setPosition(i);
+            }
+            taskRepository.saveAll(oldTasks);
+        }
+
         return TaskResponse.from(task);
     }
 }
