@@ -1,4 +1,3 @@
-$seleniumWorkflow = @'
 name: E2E Tests
 
 on:
@@ -43,10 +42,3 @@ jobs:
           name: surefire-reports
           path: e2e/target/surefire-reports/
           retention-days: 7
-'@
-
-[System.IO.File]::WriteAllText(
-    (Join-Path $PWD ".github\workflows\e2e.yml"),
-    $seleniumWorkflow,
-    [System.Text.UTF8Encoding]::new($false)
-)

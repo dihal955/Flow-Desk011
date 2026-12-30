@@ -1,4 +1,4 @@
-$playwrightWorkflow = @'
+$playwright = @'
 name: Playwright E2E
 
 on:
@@ -54,7 +54,7 @@ jobs:
 '@
 
 [System.IO.File]::WriteAllText(
-    (Join-Path $PWD ".github\workflows\e2e-playwright.yml"),
-    $playwrightWorkflow,
-    [System.Text.UTF8Encoding]::new($false)
+  (Join-Path $PWD ".github\workflows\e2e-playwright.yml"),
+  ($playwright -replace "`r`n", "`n"),
+  [System.Text.UTF8Encoding]::new($false)
 )
