@@ -5,6 +5,8 @@ import com.flowdesk.pages.TaskModal;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
+import org.openqa.selenium.By;
+import org.openqa.selenium.support.ui.WebDriverWait;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -26,6 +28,15 @@ public class BoardSteps {
 
     @Then("the task {string} should not appear on the board")
     public void theTaskShouldNotAppearOnTheBoard(String title) {
+        // Wait for the board refetch to complete and remove the card from the DOM
+        try {
+            new WebDriverWait(Hooks.driver, java.time.Duration.ofSeconds(30))
+                    .until(d -> d.findElements(
+                            By.xpath("//h4[normalize-space(.)='" + title + "']")).isEmpty());
+        } catch (org.openqa.selenium.TimeoutException ignored) {
+            // fall through — the assertion below will report the failure
+        }
+
         BoardPage board = new BoardPage(Hooks.driver);
         assertFalse(board.isTaskVisibleAnywhere(title),
                 "Task '" + title + "' should not be visible anywhere on the board");

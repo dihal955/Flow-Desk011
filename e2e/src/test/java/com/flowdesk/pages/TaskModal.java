@@ -1,7 +1,9 @@
 package com.flowdesk.pages;
 
 import org.openqa.selenium.By;
+import org.openqa.selenium.Keys;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.Select;
 import org.openqa.selenium.support.ui.WebDriverWait;
@@ -25,11 +27,14 @@ public class TaskModal {
     }
 
     public void changeTitle(String newTitle) {
-        wait.until(ExpectedConditions.visibilityOfElementLocated(TITLE_INPUT)).clear();
-        driver.findElement(TITLE_INPUT).sendKeys(newTitle);
+        WebElement input = wait.until(ExpectedConditions.visibilityOfElementLocated(TITLE_INPUT));
+        input.click();
+        // Select all + delete — works with React-controlled inputs (unlike .clear())
+        input.sendKeys(Keys.chord(Keys.CONTROL, "a"));
+        input.sendKeys(Keys.DELETE);
+        input.sendKeys(newTitle);
         clickSave();
     }
-
     public void changeStatus(String statusLabel) {
         new Select(wait.until(ExpectedConditions.visibilityOfElementLocated(STATUS_SELECT)))
                 .selectByVisibleText(statusLabel);

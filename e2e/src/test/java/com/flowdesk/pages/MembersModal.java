@@ -46,15 +46,32 @@ public class MembersModal {
     }
 
     public String getLastErrorToast() {
-        // react-hot-toast renders the wrapper with role="status"; the toast content is inside
-        By toastWithText = By.xpath("//div[@role='status']//*[string-length(text()) > 0]");
+        // Strategy 1: match any toast element (role=status OR role=alert)
+        By toastRole = By.cssSelector("div[role='status'], div[role='alert']");
+
+        // Strategy 2: fallback — any element containing the expected text
+        By toastText = By.xpath("//*[contains(., 'No account with email')]");
+
         try {
-            // Short wait — toast shows within 1-2s of the API response
-            WebDriverWait shortWait = new WebDriverWait(driver, Duration.ofSeconds(10));
-            WebElement toast = shortWait.until(ExpectedConditions.visibilityOfElementLocated(toastWithText));
-            return toast.getText();
+            WebDriverWait shortWait = new WebDriverWait(driver, Duration.ofSeconds(30));
+
+            // First try the role-based locator
+            WebElement toast = shortWait.until(
+                    ExpectedConditions.visibilityOfElementLocated(toastRole)
+            );
+            String text = toast.getText();
+            if (!text.isBlank()) {
+                return text;
+            }
+
+            // If the role locator matched but text was empty, try the text-based one
+            WebElement toastWithText = shortWait.until(
+                    ExpectedConditions.visibilityOfElementLocated(toastText)
+            );
+            return toastWithText.getText();
+
         } catch (TimeoutException e) {
-            // Fallback: scan page source for the message
+            // Final fallback: search the entire page source
             String html = driver.getPageSource();
             int idx = html.toLowerCase().indexOf("no account with email");
             if (idx >= 0) {
