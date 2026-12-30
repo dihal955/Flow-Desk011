@@ -1,0 +1,21 @@
+{
+  "name": "e2e-playwright",
+  "version": "1.0.0",
+  "description": "Playwright E2E tests for Flowdesk",
+  "main": "index.js",
+  "scripts": {
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:demo": "playwright test --grep @demo",
+    "test:ci": "playwright test --grep-invert @demo",
+    "report": "playwright show-report",
+    "trace": "playwright show-trace"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^26.6.12"
+  }
+}

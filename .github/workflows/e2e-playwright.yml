@@ -1,0 +1,60 @@
+$playwrightWorkflow = @'
+name: Playwright E2E
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: e2e-playwright/package-lock.json
+
+      - name: Install dependencies
+        working-directory: e2e-playwright
+        run: npm ci
+
+      - name: Install Playwright browsers
+        working-directory: e2e-playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright tests
+        working-directory: e2e-playwright
+        run: npm run test:ci
+        env:
+          BASE_URL: https://flow-desk011.vercel.app
+          API_URL: https://flowdesk-backend-06rf.onrender.com
+
+      - name: Upload HTML report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e-playwright/playwright-report/
+          retention-days: 30
+
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: e2e-playwright/test-results/
+          retention-days: 7
+'@
+
+[System.IO.File]::WriteAllText(
+    (Join-Path $PWD ".github\workflows\e2e-playwright.yml"),
+    $playwrightWorkflow,
+    [System.Text.UTF8Encoding]::new($false)
+)
