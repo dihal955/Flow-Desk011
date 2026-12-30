@@ -4,6 +4,9 @@ A full-stack Kanban project management tool — Spring Boot 4 + React 19 + Postg
 
 **🔗 [Try the live demo →](https://flow-desk011.vercel.app)** — no signup required
 
+![Selenium E2E](https://github.com/dihal955/Flow-Desk011/actions/workflows/e2e.yml/badge.svg)
+![Playwright E2E](https://github.com/dihal955/Flow-Desk011/actions/workflows/e2e-playwright.yml/badge.svg)
+
 ![Flowdesk Kanban board](docs/screenshot-board.png)
 
 ## About
@@ -206,4 +209,29 @@ flowdesk/
 ## License
 
 MIT
+
+### Selenium + Cucumber BDD — 18 scenarios
+
+The `e2e/` folder contains a Selenium 4 + Cucumber BDD suite covering the deployed app.
+
+| Feature | Scenarios | What it tests |
+|---|---|---|
+| `authentication.feature` | 5 | Register, login (valid + invalid), logout, unknown email |
+| `protected-routes.feature` | 2 | Unauthenticated redirect to `/login` |
+| `projects.feature` | 3 | Create project, project appears in list, duplicate key error |
+| `board.feature` | 7 | Add task, priority badge, edit, delete, change status, drag-drop |
+| `members.feature` | 2 | Members modal, current user as admin, invite unknown email error |
+
+**Design:**
+- **Page Object Model** — each page has its own class with locators + actions
+- **Explicit waits** (`WebDriverWait`) — no `Thread.sleep`
+- **Screenshot on failure** — attached automatically to the Cucumber HTML report
+- **Backend warmup** — `Hooks` pings Render before the first scenario
+- **API helper** — fast user registration via `POST /api/auth/register`
+- **Headless mode** — `-Dheadless=true` for CI (no display on Ubuntu runner)
+
+**Run locally:**
+```bash
+cd e2e
+mvn test -Dcucumber.filter.tags="not @demo"
 
