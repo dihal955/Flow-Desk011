@@ -206,9 +206,6 @@ flowdesk/
 - Automated test suite (MockMvc + Playwright)
 - `docker compose up` for one-command local start
 
-## License
-
-MIT
 
 ### Selenium + Cucumber BDD — 18 scenarios
 
@@ -234,4 +231,30 @@ The `e2e/` folder contains a Selenium 4 + Cucumber BDD suite covering the deploy
 ```bash
 cd e2e
 mvn test -Dcucumber.filter.tags="not @demo"
+
+### Playwright (TypeScript) — 10 scenarios
+
+The `e2e-playwright/` folder contains a Playwright + TypeScript suite covering the same deployed app.
+
+| Test File | What it demonstrates |
+| :--- | :--- |
+| `api/auth-api.spec.ts` | `request` fixture — pure API testing |
+| `auth/register.spec.ts` | `getByLabel`, `getByRole`, `test.step` |
+| `auth/login.spec.ts` | API-based setup + UI assertion |
+| `auth/protected-routes.spec.ts` | Fresh browser context — no `storageState` |
+| `projects.spec.ts` | Authenticated fixture → create project |
+| `board.spec.ts` | Create task, verify column + priority badge |
+| `drag-drop.spec.ts` | **Manual `page.mouse` steps** for `@dnd-kit` |
+
+**Key Playwright patterns used:**
+- **Auth fixture** — API setup (`request.post`), JWT injection into `localStorage` via `page.evaluate`. Tests start authenticated in ~200ms.
+- **`test.step`** — Tests are broken into readable steps that appear in the trace viewer.
+- **`trace: 'on-first-retry'`** — Traces are recorded only on retry or failure.
+- **`getByRole` / `getByLabel`** — Accessibility-first locators.
+
+**Run:**
+```bash
+cd e2e-playwright
+npm run test:ci
+```
 
