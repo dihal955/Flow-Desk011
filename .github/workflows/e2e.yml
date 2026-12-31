@@ -20,7 +20,7 @@ jobs:
           java-version: '17'
           cache: maven
 
-            - name: Warm up backend (Render free tier)
+      - name: Warm up backend (Render free tier)
         run: |
           for i in {1..10}; do
             echo "Warming up backend (attempt $i)..."
@@ -29,9 +29,10 @@ jobs:
               echo "Backend is awake (status $STATUS)"
               break
             fi
-            echo "Backend returned $STATUS (still booting) — waiting 10s..."
+            echo "Backend returned $STATUS (still booting) - waiting 10s..."
             sleep 10
           done
+
       - name: Run Cucumber + Selenium tests
         working-directory: e2e
         run: mvn test -Dheadless=true -Dcucumber.filter.tags="not @demo"

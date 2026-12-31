@@ -29,7 +29,17 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Warm up backend (Render free tier)
-        run: curl -s -o /dev/null --max-time 150 https://flowdesk-backend-06rf.onrender.com/api/projects || true  
+        run: |
+          for i in {1..10}; do
+            echo "Warming up backend (attempt $i)..."
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 120 https://flowdesk-backend-06rf.onrender.com/api/projects || echo "000")
+            if [ "$STATUS" = "401" ] || [ "$STATUS" = "403" ] || [ "$STATUS" = "200" ]; then
+              echo "Backend is awake (status $STATUS)"
+              break
+            fi
+            echo "Backend returned $STATUS (still booting) - waiting 10s..."
+            sleep 10
+          done
 
       - name: Run Playwright tests
         working-directory: e2e-playwright
