@@ -15,7 +15,7 @@ test('API: register returns a JWT', async ({ request }) => {
   expect(body.role).toBe('USER');
 });
 
-test('API: demo login returns a SUPER_ADMIN token', async ({ request }) => {
+test('@demo API: demo login returns a SUPER_ADMIN token', async ({ request }) => {
   const resp = await request.post(`${API_URL}/api/auth/demo`);
   expect(resp.status()).toBe(200);
   const body = await resp.json();

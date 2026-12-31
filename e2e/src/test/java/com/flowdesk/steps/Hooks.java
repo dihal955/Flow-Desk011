@@ -36,7 +36,7 @@ public class Hooks {
         options.addArguments("--window-size=1920,1080");
 
         driver = new ChromeDriver(options);
-        driver.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(120));
+        driver.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(180));
         driver.manage().timeouts().scriptTimeout(Duration.ofSeconds(30));
     }
 

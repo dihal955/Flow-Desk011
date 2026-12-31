@@ -28,6 +28,9 @@ jobs:
         working-directory: e2e-playwright
         run: npx playwright install --with-deps chromium
 
+      - name: Warm up backend (Render free tier)
+        run: curl -s -o /dev/null --max-time 150 https://flowdesk-backend-06rf.onrender.com/api/projects || true  
+
       - name: Run Playwright tests
         working-directory: e2e-playwright
         run: npm run test:ci

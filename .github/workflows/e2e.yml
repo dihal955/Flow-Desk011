@@ -20,9 +20,18 @@ jobs:
           java-version: '17'
           cache: maven
 
-      - name: Warm up backend (Render free tier)
-        run: curl -s -o /dev/null --max-time 120 https://flowdesk-backend-06rf.onrender.com/api/projects || true
-
+            - name: Warm up backend (Render free tier)
+        run: |
+          for i in {1..10}; do
+            echo "Warming up backend (attempt $i)..."
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 120 https://flowdesk-backend-06rf.onrender.com/api/projects || echo "000")
+            if [ "$STATUS" = "401" ] || [ "$STATUS" = "403" ] || [ "$STATUS" = "200" ]; then
+              echo "Backend is awake (status $STATUS)"
+              break
+            fi
+            echo "Backend returned $STATUS (still booting) — waiting 10s..."
+            sleep 10
+          done
       - name: Run Cucumber + Selenium tests
         working-directory: e2e
         run: mvn test -Dheadless=true -Dcucumber.filter.tags="not @demo"
